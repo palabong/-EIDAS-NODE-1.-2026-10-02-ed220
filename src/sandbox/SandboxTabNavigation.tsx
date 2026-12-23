@@ -1,6 +1,6 @@
 import { FC } from 'react';
 
-export type TabType = 'batch' | 'validation' | 'dossier';
+export type TabType = 'batch' | 'validation';
 
 interface SandboxTabNavigationProps {
   activeTab: TabType;
@@ -31,17 +31,6 @@ export const SandboxTabNavigation: FC<SandboxTabNavigationProps> = ({ activeTab,
         }`}
       >
         Validation Lab
-      </button>
-      <button
-        type="button"
-        onClick={() => onTabChange('dossier')}
-        className={`pb-3 text-sm font-medium border-b-2 transition-colors ${
-          activeTab === 'dossier' 
-            ? 'border-blue-600 text-blue-600' 
-            : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300'
-        }`}
-      >
-        Sovereign Technical Position Paper
       </button>
     </div>
   );

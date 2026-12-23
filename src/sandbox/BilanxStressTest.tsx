@@ -11,7 +11,6 @@ import { SandboxStats } from './SandboxStats';
 import { RecentlyProcessedItems } from './RecentlyProcessedItems';
 import { LiveItemFeed } from './LiveItemFeed';
 import { SandboxTabNavigation, TabType } from './SandboxTabNavigation';
-import { SandboxDossier } from './SandboxDossier';
 import { DualKeyResultProvider } from './context/DualKeyResultContext';
 
 interface BilanxStressTestProps {
@@ -39,7 +38,7 @@ function StressTestButton({ count }: { count: number }) {
 }
 
 export function BilanxStressTest({ onSwitchToRetailPos }: BilanxStressTestProps = {}) {
-  const [activeTab, setActiveTab] = useState<TabType>('dossier');
+  const [activeTab, setActiveTab] = useState<TabType>('batch');
   const { items, pendingIds, validateItem, runStressTest, resetDataset, stats } = useBilanxDualKeyValidation();
 
   // --- Pagination Logic ---
@@ -219,13 +218,6 @@ export function BilanxStressTest({ onSwitchToRetailPos }: BilanxStressTestProps 
       {activeTab === 'validation' && (
         <div>
           <SandboxCryptoComparison />
-        </div>
-      )}
-
-      {/* Sovereign Technical Position Paper Tab Content */}
-      {activeTab === 'dossier' && (
-        <div>
-          <SandboxDossier />
         </div>
       )}
 

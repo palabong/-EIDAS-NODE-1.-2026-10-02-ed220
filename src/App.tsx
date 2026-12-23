@@ -323,7 +323,7 @@ function BilanxApp({
                 : 'hover:text-slate-800'
             }`}
           >
-            <FileText size={14} /> Technical Dossier
+            <FileText size={14} /> FE stress test
 
           </button>
           

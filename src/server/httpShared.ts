@@ -84,9 +84,23 @@ export const TRUSTED_ORIGINS = new Set([
   'http://127.0.0.1:5173'
 ].filter(Boolean) as string[]);
 
+/**
+ * Antigravity Simple Browser ("Jetski Preview") frames the page from a
+ * webview document on https://<uuid>.vscode-cdn.net. These sources are not
+ * credential origins. They are omitted in production.
+ */
+const EDITOR_PREVIEW_FRAME_ANCESTORS = [
+  'https://*.vscode-cdn.net',
+  'vscode-webview:',
+];
+
 /** CSP for every response. frame-ancestors is the trusted origin list, not *. */
 export function contentSecurityPolicy(): string {
-  const ancestors = ["'self'", ...Array.from(TRUSTED_ORIGINS)].join(' ');
+  const ancestors = ["'self'", ...Array.from(TRUSTED_ORIGINS)];
+  if (process.env.NODE_ENV !== 'production') {
+    ancestors.push(...EDITOR_PREVIEW_FRAME_ANCESTORS);
+  }
+  const frameAncestors = ancestors.join(' ');
   return [
     "default-src 'self'",
     "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://accounts.google.com",
@@ -95,7 +109,7 @@ export function contentSecurityPolicy(): string {
     "img-src 'self' data: https: blob:",
     "connect-src 'self' ws: wss: https://accounts.google.com",
     "frame-src 'self' https://accounts.google.com",
-    `frame-ancestors ${ancestors}`,
+    `frame-ancestors ${frameAncestors}`,
     "object-src 'none'",
     "base-uri 'self'",
   ].join('; ');
