@@ -491,7 +491,7 @@ export function PilotPane(bag: Record<string, any>) {
                     onClick={() => setActiveTab('trust')}
                     className="px-2 py-1 bg-indigo-600/30 hover:bg-indigo-600/50 text-indigo-200 rounded text-[10px] font-bold border border-indigo-500/30 shrink-0 cursor-pointer"
                   >
-                    Test Enclave (TRL 5)
+                    Test enclave (software)
                   </button>
                 </div>
               </div>

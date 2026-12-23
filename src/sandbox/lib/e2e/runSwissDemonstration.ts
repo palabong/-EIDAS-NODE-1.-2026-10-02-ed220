@@ -21,7 +21,7 @@
  * - Software platform enclave simulator (FIDO2 L2)
  */
 
-import { generateProof } from '../../../lib/crypto/zkp/nizkp.ts';
+import { generateProofWithOpening } from '../../../lib/crypto/zkp/nizkp.ts';
 import { performDualKeyHandshake } from '../../hooks/useBilanxDualKeyValidation.real.ts';
 import { 
   registerSimulatorEnclave, 
@@ -744,7 +744,8 @@ export async function runPilotDemonstration(options?: PilotDemonstrationOptions)
     }
 
     // 3C. One clearance: proof is bound into the user signature and checked at policy threshold 18.
-    zkpProofBytes = await generateProof(citizen.age);
+    const openedProof = await generateProofWithOpening(citizen.age);
+    zkpProofBytes = openedProof.proof;
     const zkpDigestBuffer = await crypto.subtle.digest('SHA-256', zkpProofBytes);
     zkpProofDigest = bytesToHex(zkpDigestBuffer).slice(0, 16);
 
@@ -752,6 +753,7 @@ export async function runPilotDemonstration(options?: PilotDemonstrationOptions)
       fetchFn: localFetch,
       baseUrl,
       proofBytes: zkpProofBytes,
+      commitmentOpening: openedProof.commitmentOpening,
       productUid: rfidItem.hardwareUid
     });
     if (!dualKeyHandshakeResult.success) {

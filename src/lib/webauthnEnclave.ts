@@ -1,6 +1,6 @@
 /**
  * Dual-Key Sovereign Validation System (DK-SVS)
- * TRL 6 Operational Pilot: Hardware Security Key & Enclave Binding via WebAuthn / FIDO2 / CTAP2
+ * Lab WebAuthn client (TRL 4): browser API or the software CTAP2 harness.
  * Interacts with Apple Secure Enclave / Android StrongBox / TPM 2.0 and YubiKey CTAP2 tokens.
  */
 

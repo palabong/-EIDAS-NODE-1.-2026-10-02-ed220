@@ -5,6 +5,7 @@
 
 import express from 'express';
 import { getClientIp, getErrorMessage, googleOAuthClient, pilotDemoEnabled, resolveGoogleClientId } from '../httpShared.ts';
+import { clearanceMetricsSnapshot } from '../clearanceAudit.ts';
 import {
   recordAccessLog,
   getAccessLogs,
@@ -73,6 +74,10 @@ export function mountAuthRoutes(app: express.Express): void {
     }
     next();
   };
+
+  app.get('/api/metrics', requireAuth, requireAuditOperator, (_req, res) => {
+    res.json({ clearance: clearanceMetricsSnapshot() });
+  });
 
   // Expose public OAuth client configuration dynamically from runtime environment / Secret Manager
   app.get("/api/auth/config", (_req, res) => {

@@ -12,7 +12,7 @@ export const SandboxDocumentation: FC<SandboxDocumentationProps> = ({ showDocume
       <div className="flex items-center justify-between mb-4 border-b border-slate-200 pb-3">
         <h2 className="text-lg font-semibold text-slate-900">Project Overview & Architecture Documentation</h2>
         <span className="text-[10px] font-bold tracking-wider px-2 py-0.5 rounded border uppercase text-emerald-700 bg-emerald-50 border-emerald-200">
-          TRL 6 Operational Pilot Status
+          Lab sandbox (TRL 4)
         </span>
       </div>
       
@@ -20,17 +20,17 @@ export const SandboxDocumentation: FC<SandboxDocumentationProps> = ({ showDocume
         <div>
           <h3 className="font-medium text-slate-900 mb-1">Project BILANX DK-SVS & eIDAS 2.0 Sovereign Architecture</h3>
           <p className="text-slate-600">
-            An operational pilot environment for privacy-preserving Point-of-Sale (POS) authentication, hardware-bound CTAP2 credentials, and authentic eIDAS 2.0 integration. The system enforces zero PII transmission at checkout while guaranteeing strict regulatory compliance (Swiss FADP / Italian AgCom Resolution 9/24/CONS).
+            A laboratory sandbox for privacy-preserving Point-of-Sale (POS) authentication, software CTAP2 credentials, and fixture eIDAS SAML. The clearance omits the name and date of birth. The lab exercises Swiss FADP and Italian AgCom Resolution 9/24/CONS presets. It does not certify those instruments.
           </p>
         </div>
         
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           <div>
-            <h3 className="font-medium text-slate-900 mb-1">Cryptographic & Regulatory Pipeline (Production-Adjacent)</h3>
+            <h3 className="font-medium text-slate-900 mb-1">Cryptographic and regulatory pipeline (laboratory)</h3>
             <ul className="list-disc pl-5 text-slate-600 space-y-1">
-              <li><strong>eIDAS 2.0 SAML Engine:</strong> Full SAML SP with Python validation engine supporting RSA-SHA256, ECDSA P-256, anti-replay, and XSW protection.</li>
-              <li><strong>Dual-Key Sovereign Validation:</strong> Key 1 ECDSA P-256 hardware/institutional binding and Key 2 certified 1,355-byte NIST P-256 B2 Sigma range proof (sub-1.5s POS envelope).</li>
-              <li><strong>Roaming Hardware Enclave:</strong> W3C WebAuthn Level 2/3 and CTAP2 YubiKey 5 Series attestation with anti-cloning counter verification.</li>
+              <li><strong>eIDAS SAML engine:</strong> SAML SP with a Python validation engine supporting RSA-SHA256, ECDSA P-256, anti-replay, and XSW checks on fixtures.</li>
+              <li><strong>Dual-key validation:</strong> An ECDSA P-256 user signature and a 1,355-byte NIST P-256 B2 sigma range proof. The lab target for the POS envelope is under 1.5s.</li>
+              <li><strong>Software authenticator:</strong> W3C WebAuthn with a CTAP2 harness. Packed attestation checks time and link signatures. There is no FIDO Metadata Service pin.</li>
             </ul>
           </div>
 
@@ -39,7 +39,7 @@ export const SandboxDocumentation: FC<SandboxDocumentationProps> = ({ showDocume
             <ul className="list-disc pl-5 text-slate-600 space-y-1">
               <li>Built with <strong>React 19</strong> concurrent features (<code className="bg-slate-200 px-1 rounded text-slate-700">useTransition</code>, <code className="bg-slate-200 px-1 rounded text-slate-700">useActionState</code>).</li>
               <li>Optimized for <strong>Interaction to Next Paint (INP)</strong>, maintaining high-frame-rate UI during heavy cryptographic operations.</li>
-              <li><strong>Zero PII Transmission:</strong> Strict plaintext PII quarantine guaranteeing 0 bytes server leakage and zero GDPR/FADP data liability.</li>
+              <li><strong>Minimised clearance:</strong> The signed envelope omits the name and date of birth. The session keeps the issuer age so the commitment can be opened. This is not a GDPR or FADP liability finding.</li>
             </ul>
           </div>
         </div>
@@ -47,7 +47,7 @@ export const SandboxDocumentation: FC<SandboxDocumentationProps> = ({ showDocume
         <div>
           <h3 className="font-medium text-slate-900 mb-1">Interoperability & Standards Compliance</h3>
           <p className="text-slate-600">
-            Full compliance with European Union eIDAS 2.0 architecture and reference frameworks (ARF), Italian AgCom Delibera 9/24/CONS LoA High mandates, and Swiss Federal Act on Data Protection (FADP) retail POS age-verification standards.
+            The lab follows the shape of the European Union eIDAS SAML profile, Italian AgCom Delibera 9/24/CONS LoA High presets, and Swiss FADP retail age checks. It does not certify those instruments.
           </p>
         </div>
       </div>

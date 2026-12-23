@@ -202,6 +202,7 @@ export function mountSamlRoutes(app: express.Express, options?: { allowSamlPrese
         levelOfAssurance: posContext.level_of_assurance,
         isOver18: posContext.is_over_18,
         isOver21: posContext.is_over_21,
+        age: typeof posContext.age === 'number' && Number.isInteger(posContext.age) ? posContext.age : undefined,
         authenticatedAt: new Date().toISOString(),
         expiresAt: Date.now() + 4 * 60 * 60 * 1000,
         issuer: claims.issuer,
@@ -234,6 +235,7 @@ export function mountSamlRoutes(app: express.Express, options?: { allowSamlPrese
         level_of_assurance: posContext.level_of_assurance,
         is_over_18: posContext.is_over_18,
         is_over_21: posContext.is_over_21,
+        age: sessionUser.age,
       };
 
       res.json({

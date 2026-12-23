@@ -209,14 +209,14 @@ export async function generateDkSvsTechnicalPositionPaperPdf(): Promise<void> {
   addHeading('6. COMPLIANCE & RISK MITIGATION', 1);
   addHeading('6.1 Zero-PII GDPR Analysis', 2);
   addText(
-    'Under GDPR Article 4(1), since raw identity details are fully replaced by blinded Pedersen Commitments and range proofs, no personal data is ever collected or stored. This establishes full compliance and absolute legal immunity for both the State and retail merchants.',
+    'The lab clearance omits the name and date of birth. It stores the issuer age on the session so the Pedersen commitment can be opened to that age. This is a laboratory control. It is not a finding of GDPR compliance, and it is not legal immunity for a state or a merchant.',
     10,
     'normal'
   );
 
   addHeading('6.2 Regulatory Alignment & eIDAS Constraint Pack v0.4', 2);
   addText(
-    'Directly aligns with Tobacco Products Directive (TPD) Article 18, Tobacco Taxation recast COM(2025) 580 final, eIDAS Regulation EU 2024/1183, Italian AgCom Delibera 9/24/CONS, and Swiss FADP. The architecture strictly enforces Level of Assurance High, Zero-Linkability, Direct Presentation Flows, Mutual Authentication, and Data Minimisation.',
+    'The lab presets follow the shape of Tobacco Products Directive (TPD) Article 18, Tobacco Taxation recast COM(2025) 580 final, eIDAS Regulation EU 2024/1183, Italian AgCom Delibera 9/24/CONS, and Swiss FADP. An Italian preset requires a High session before a clearance is signed. The lab does not certify those instruments.',
     10,
     'normal'
   );

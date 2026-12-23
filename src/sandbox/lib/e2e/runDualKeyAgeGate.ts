@@ -1,5 +1,5 @@
 import { performDualKeyHandshake } from '../../hooks/useBilanxDualKeyValidation.real';
-import { generateProof } from '../../../lib/crypto/zkp/nizkp.ts';
+import { generateProofWithOpening } from '../../../lib/crypto/zkp/nizkp.ts';
 import { AGE_GATE_POLICY_THRESHOLD } from '../../../lib/crypto/clearanceMessage.ts';
 
 export type E2EAgeGateInput = {
@@ -60,9 +60,12 @@ export async function runDualKeyAgeGate(input: E2EAgeGateInput): Promise<E2EAgeG
   }
 
   let proofBytes = new Uint8Array(0);
+  let commitmentOpening: { age: number; blindingFactor: string } | undefined;
   const proveStart = performance.now();
   try {
-    proofBytes = await generateProof(input.age, AGE_GATE_POLICY_THRESHOLD);
+    const opened = await generateProofWithOpening(input.age, AGE_GATE_POLICY_THRESHOLD);
+    proofBytes = opened.proof;
+    commitmentOpening = opened.commitmentOpening;
     timings.prove_ms = performance.now() - proveStart;
   } catch (err: any) {
     timings.prove_ms = performance.now() - proveStart;
@@ -73,6 +76,7 @@ export async function runDualKeyAgeGate(input: E2EAgeGateInput): Promise<E2EAgeG
     const dkStart = performance.now();
     const dkResult = await performDualKeyHandshake('inst-sandbox', 'user-factor-123', {
       proofBytes,
+      commitmentOpening,
       baseUrl: input.baseUrl,
     });
     timings.dualKey_ms = performance.now() - dkStart;

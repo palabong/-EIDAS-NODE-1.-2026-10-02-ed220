@@ -8,10 +8,8 @@ import dotenv from 'dotenv';
 
 dotenv.config();
 
-import { isOriginAllowedCors, pilotDemoEnabled } from './httpShared.ts';
+import { contentSecurityPolicy, isOriginAllowedCors, pilotDemoEnabled } from './httpShared.ts';
 import { getInstitutionalKeyPair } from './institutionalKey.ts';
-import { clearanceMetricsSnapshot } from './clearanceAudit.ts';
-
 export {
   getClientIp,
   getErrorMessage,
@@ -111,10 +109,7 @@ export function createApp(options?: CreateAppOptions): express.Express {
   app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-XSS-Protection', '0');
-    res.setHeader(
-      'Content-Security-Policy',
-      "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://accounts.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https: blob:; connect-src 'self' ws: wss: https://accounts.google.com; frame-src 'self' https://accounts.google.com; frame-ancestors *; object-src 'none'; base-uri 'self';"
-    );
+    res.setHeader('Content-Security-Policy', contentSecurityPolicy());
     next();
   });
 
@@ -142,10 +137,6 @@ export function createApp(options?: CreateAppOptions): express.Express {
   // API Route 1: Healthcheck
   app.get("/api/health", (req, res) => {
     res.json({ status: "healthy", timestamp: new Date().toISOString() });
-  });
-
-  app.get("/api/metrics", (_req, res) => {
-    res.json({ clearance: clearanceMetricsSnapshot() });
   });
 
   mountLegalRoutes(app);

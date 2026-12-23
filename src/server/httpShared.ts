@@ -84,6 +84,23 @@ export const TRUSTED_ORIGINS = new Set([
   'http://127.0.0.1:5173'
 ].filter(Boolean) as string[]);
 
+/** CSP for every response. frame-ancestors is the trusted origin list, not *. */
+export function contentSecurityPolicy(): string {
+  const ancestors = ["'self'", ...Array.from(TRUSTED_ORIGINS)].join(' ');
+  return [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://accounts.google.com",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com",
+    "font-src 'self' https://fonts.gstatic.com data:",
+    "img-src 'self' data: https: blob:",
+    "connect-src 'self' ws: wss: https://accounts.google.com",
+    "frame-src 'self' https://accounts.google.com",
+    `frame-ancestors ${ancestors}`,
+    "object-src 'none'",
+    "base-uri 'self'",
+  ].join('; ');
+}
+
 export function isOriginAllowedCors(origin: string, reqHost?: string): boolean {
   if (TRUSTED_ORIGINS.has(origin)) return true;
   try {

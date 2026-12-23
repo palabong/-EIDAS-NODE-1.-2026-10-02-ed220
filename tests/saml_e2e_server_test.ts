@@ -77,6 +77,10 @@ async function runE2ETests() {
       if (!text.includes('<md:EntityDescriptor')) throw new Error('Missing <md:EntityDescriptor');
       if (!text.includes('<md:SPSSODescriptor')) throw new Error('Missing <md:SPSSODescriptor');
       if (!text.includes('<md:KeyDescriptor use="signing">')) throw new Error('Missing signing KeyDescriptor');
+      const csp = res.headers.get('content-security-policy') || '';
+      if (csp.includes('frame-ancestors *')) throw new Error(`frame-ancestors is a wildcard: ${csp}`);
+      if (!csp.includes("frame-ancestors 'self'")) throw new Error(`CSP is missing a self frame ancestor: ${csp}`);
+      if (!csp.includes('https://bilanx-node.ai.studio')) throw new Error(`CSP is missing the lab origin: ${csp}`);
     });
 
     // 2. AuthnRequest Endpoint

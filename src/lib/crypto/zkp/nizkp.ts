@@ -25,6 +25,30 @@ export async function generateProof(age: number, threshold: number = 18): Promis
   return encodeBitwiseRangeProof(proofObj);
 }
 
+export interface CommitmentOpening {
+  age: number;
+  /** Lowercase hex of the Pedersen blinding factor. Not part of the 1,355-byte proof. */
+  blindingFactor: string;
+}
+
+/** Proof bytes plus the opening that binds the commitment to this age. */
+export async function generateProofWithOpening(
+  age: number,
+  threshold: number = 18
+): Promise<{ proof: Uint8Array; commitmentOpening: CommitmentOpening }> {
+  const proofObj = await generateBitwiseRangeProof(age, threshold);
+  if (proofObj.blindingFactor === undefined) {
+    throw new Error('Range proof was generated without a blinding factor');
+  }
+  return {
+    proof: encodeBitwiseRangeProof(proofObj),
+    commitmentOpening: {
+      age,
+      blindingFactor: proofObj.blindingFactor.toString(16),
+    },
+  };
+}
+
 /**
  * Verifies a Non-Interactive Zero-Knowledge Proof (NIZKP) binary payload.
  * Pure cryptographic verification with no client-side metrics side-effects.

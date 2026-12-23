@@ -1,6 +1,6 @@
 /**
  * Deterministic Headless CTAP2 Hardware Security Key Test Harness
- * Project Bilanx — TRL 6 Operational Pilot Sandbox
+ * Project Bilanx — lab CTAP2 harness (TRL 4)
  * 
  * Provides an authentic, headless emulation of roaming CTAP2 / FIDO2 hardware security keys
  * (YubiKey 5 Series, Security Key NFC, etc.) for automated CI/CD testing without physical user gestures.

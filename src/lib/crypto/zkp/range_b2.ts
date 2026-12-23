@@ -49,6 +49,8 @@ export type BitwiseRangeProof = {
   threshold: number;
   bits: BitCommitmentProof[];
   r_diff: bigint;
+  /** Prover-only. The 1,355-byte codec does not serialize it. */
+  blindingFactor?: bigint;
 };
 
 /**
@@ -171,7 +173,7 @@ export async function generateBitwiseRangeProof(age: number, threshold: number =
     }
   }
 
-  return { commitment, threshold: T, bits, r_diff };
+  return { commitment, threshold: T, bits, r_diff, blindingFactor: r };
 }
 
 /**

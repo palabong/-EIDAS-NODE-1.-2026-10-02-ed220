@@ -29,7 +29,7 @@ import { getInstitutionalKey, loadPrimaryKeyOrThrow } from '../src/server/instit
 import { globalSessionStore } from '../src/server/sessionManager.ts';
 import { getAccessLogs } from '../src/server/accessLogDb.ts';
 import { Ctap2HardwareKeyHarness, YUBIKEY_5_SERIES_AAGUID } from '../src/lib/crypto/ctap2Harness.ts';
-import { generateProof } from '../src/lib/crypto/zkp/nizkp.ts';
+import { generateProofWithOpening, type CommitmentOpening } from '../src/lib/crypto/zkp/nizkp.ts';
 import { clearanceMessage } from '../src/lib/crypto/clearanceMessage.ts';
 import { bytesToBase64, bytesToHex } from '../src/lib/crypto/encoding.ts';
 import { canonicalClearanceEnvelope, type ClearanceEnvelope } from '../src/lib/crypto/clearanceEnvelope.ts';
@@ -99,12 +99,14 @@ async function main(): Promise<void> {
   const origin = new URL(baseUrl).origin;
   console.log(`[stress] node ${baseUrl}`);
 
-  const proofStarted = performance.now();
-  const adultProof = await generateProof(32, 18);
-  const proofMs = performance.now() - proofStarted;
-  const proofB64 = bytesToBase64(adultProof);
-  const proofHash = bytesToHex(new Uint8Array(await crypto.webcrypto.subtle.digest('SHA-256', adultProof)));
-  console.log(`[stress] one adult proof ${Math.round(proofMs)}ms, ${adultProof.byteLength} bytes`);
+  let adultProof = new Uint8Array();
+  let adultOpening: CommitmentOpening = { age: 0, blindingFactor: '0' };
+  let proofB64 = '';
+  let proofHash = '';
+  let proofMs = 0;
+  let italianProof = new Uint8Array();
+  let italianOpening: CommitmentOpening = { age: 0, blindingFactor: '0' };
+  let italianHash = '';
 
   const userKey = await crypto.webcrypto.subtle.generateKey(
     { name: 'ECDSA', namedCurve: 'P-256' },
@@ -169,9 +171,13 @@ async function main(): Promise<void> {
   async function signedPayload(
     challenge: string,
     secondFactorHash: string,
-    factor?: { credentialId: string; assertion: any }
+    factor?: { credentialId: string; assertion: any },
+    proofBundle?: { proof: Uint8Array; opening: CommitmentOpening; hash: string }
   ): Promise<Record<string, unknown>> {
-    const message = clearanceMessage(challenge, secondFactorHash, proofHash);
+    const proof = proofBundle?.proof ?? adultProof;
+    const opening = proofBundle?.opening ?? adultOpening;
+    const hash = proofBundle?.hash ?? proofHash;
+    const message = clearanceMessage(challenge, secondFactorHash, hash);
     const signature = await crypto.webcrypto.subtle.sign(
       { name: 'ECDSA', hash: 'SHA-256' },
       userKey.privateKey,
@@ -183,7 +189,8 @@ async function main(): Promise<void> {
       secondFactorHash,
       userPublicKey: { kty: userJwk.kty, crv: userJwk.crv, x: userJwk.x, y: userJwk.y },
       userSignature: Buffer.from(signature).toString('base64url'),
-      proofBase64: proofB64,
+      proofBase64: bytesToBase64(proof),
+      commitmentOpening: opening,
       fullName: 'Stress Sentinel Name',
       dateOfBirth: '1900-01-01',
       age: 32,
@@ -217,12 +224,34 @@ async function main(): Promise<void> {
 
   try {
     const health = await fetch(`${baseUrl}/api/health`);
-    add('A0', 'boot', health.ok ? 'PASS' : 'FAIL', `GET /api/health ${health.status}; proof setup ${Math.round(proofMs)}ms`);
 
     const swissCookie = await sessionCookie('swiss_adult');
     const minorCookie = await sessionCookie('minor_luca');
     const substantialCookie = await sessionCookie('it_adult_substantial');
     const italianCookie = await sessionCookie('it_adult_high');
+
+    async function sessionAge(cookie: string): Promise<number> {
+      const body = await (await fetch(`${baseUrl}/saml/session`, { headers: { Cookie: cookie } })).json();
+      const age = body?.user?.age;
+      if (typeof age !== 'number' || !Number.isInteger(age)) {
+        throw new Error(`session age is missing (${JSON.stringify(body?.user)})`);
+      }
+      return age;
+    }
+
+    const proofStarted = performance.now();
+    const adultOpened = await generateProofWithOpening(await sessionAge(swissCookie), 18);
+    adultProof = adultOpened.proof;
+    adultOpening = adultOpened.commitmentOpening;
+    proofB64 = bytesToBase64(adultProof);
+    proofHash = bytesToHex(new Uint8Array(await crypto.webcrypto.subtle.digest('SHA-256', adultProof)));
+    const italianOpened = await generateProofWithOpening(await sessionAge(italianCookie), 18);
+    italianProof = italianOpened.proof;
+    italianOpening = italianOpened.commitmentOpening;
+    italianHash = bytesToHex(new Uint8Array(await crypto.webcrypto.subtle.digest('SHA-256', italianProof)));
+    proofMs = performance.now() - proofStarted;
+    console.log(`[stress] adult proof age ${adultOpening.age} and IT proof age ${italianOpening.age} in ${Math.round(proofMs)}ms`);
+    add('A0', 'boot', health.ok ? 'PASS' : 'FAIL', `GET /api/health ${health.status}; proof setup ${Math.round(proofMs)}ms`);
 
     // --- D. Security controls that must reject ---
     const noCookieIssued = await issue('BILANX-CH-EIDAS-NODE-01');
@@ -463,7 +492,12 @@ async function main(): Promise<void> {
     const mixFactors = [];
     for (let i = 0; i < 4; i += 1) mixFactors.push(await newIsolatedFactor());
     const mixPayloads = await Promise.all(mixFactors.map(async (factor, index) => {
-      const payload = await signedPayload(mixClearIssued[index].body.challenge, factor.secondFactorHash, factor);
+      const payload = await signedPayload(
+        mixClearIssued[index].body.challenge,
+        factor.secondFactorHash,
+        factor,
+        index === 1 ? { proof: italianProof, opening: italianOpening, hash: italianHash } : undefined
+      );
       if (index === 0) payload.productUid = 'UID-7701-AUTH-118';
       if (index === 1) payload.productUid = 'UID-4408-AUTH-018';
       return payload;
@@ -782,12 +816,15 @@ async function main(): Promise<void> {
     }));
     const storedRequestEmail = await getAccessLogs({ search: requestEmail, limit: 5 });
     const sessionStillActive = await readBody(await fetch(`${baseUrl}/saml/session`, { headers: { Cookie: swissCookie } }));
+    const operatorMetrics = await readBody(await fetch(`${baseUrl}/api/metrics`, { headers: { Cookie: operatorCookie } }));
     add('D10', 'security', logs.status === 401 ? 'PASS' : 'FAIL', `GET /api/access-logs without cookie -> ${logs.status}`);
     add(
       'D11',
       'security',
-      metrics.status === 200 && metrics.json?.clearance?.events ? 'FINDING' : 'FAIL',
-      `GET /api/metrics without cookie -> ${metrics.status} successEvents=${metrics.json?.clearance?.events?.clearance_success}`
+      metrics.status === 401 && operatorMetrics.status === 200 && operatorMetrics.json?.clearance?.events
+        ? 'PASS'
+        : 'FAIL',
+      `GET /api/metrics without cookie -> ${metrics.status}; operator -> ${operatorMetrics.status}`
     );
     add(
       'D12',

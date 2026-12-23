@@ -145,6 +145,7 @@ function sessionGate(req: express.Request): ClearanceSessionGate {
     claims: {
       levelOfAssurance: session.levelOfAssurance,
       isOver18: typeof session.isOver18 === 'boolean' ? session.isOver18 : undefined,
+      credentialAge: typeof session.age === 'number' && Number.isInteger(session.age) ? session.age : undefined,
     },
   };
 }

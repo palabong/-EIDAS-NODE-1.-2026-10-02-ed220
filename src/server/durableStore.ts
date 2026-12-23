@@ -1,8 +1,9 @@
 /**
  * Single-node store for challenges, credentials, and revocations.
  * MemoryDurableMap is the test and default backend.
- * FileDurableMap writes one JSON snapshot per mutation (SECURITY_STORE=file).
- * A second process on the same files will clobber them. Do not store private keys.
+ * FileDurableMap reloads under an exclusive lock before each mutation, so a
+ * second writer on the same file keeps keys it did not change.
+ * Do not store private keys.
  */
 
 import fs from 'fs';
@@ -68,40 +69,113 @@ function isStoreFile(value: unknown): value is StoreFile {
 
 export class FileDurableMap<T> extends Map<string, T> implements DurableStore<T> {
   private readonly filePath: string;
+  private readonly lockPath: string;
+  private lockDepth = 0;
+  private lockFd: number | null = null;
 
   constructor(filePath: string) {
     super();
     this.filePath = filePath;
+    this.lockPath = `${filePath}.lock`;
     fs.mkdirSync(path.dirname(filePath), { recursive: true });
     this.load();
   }
 
   override set(key: string, value: T): this {
-    super.set(key, value);
-    this.persist();
+    this.withExclusive(() => {
+      super.set(key, value);
+    });
     return this;
   }
 
   override delete(key: string): boolean {
-    const removed = super.delete(key);
-    if (removed) this.persist();
+    let removed = false;
+    this.withExclusive(() => {
+      removed = super.delete(key);
+    });
     return removed;
   }
 
   override clear(): void {
-    super.clear();
-    this.persist();
+    this.withExclusive(() => {
+      super.clear();
+    });
+    return;
   }
 
-  commit(_key: string): void {
-    this.persist();
+  commit(key: string): void {
+    // Keep the same object. Callers mutate it in place, then commit again after an await.
+    const current = this.has(key) ? this.get(key) : undefined;
+    this.withExclusive(() => {
+      if (current === undefined) super.delete(key);
+      else super.set(key, current as T);
+    });
   }
 
   compareAndSet(key: string, expected: string | null, next: T | null): boolean {
-    return compareAndSetOn(this, key, expected, next);
+    let updated = false;
+    this.withExclusive(() => {
+      updated = compareAndSetOn(this, key, expected, next);
+    });
+    return updated;
+  }
+
+  private withExclusive<R>(fn: () => R): R {
+    const outer = this.lockDepth === 0;
+    if (outer) this.acquireLock();
+    this.lockDepth++;
+    try {
+      if (outer) this.load();
+      const result = fn();
+      if (outer) this.persist();
+      return result;
+    } finally {
+      this.lockDepth--;
+      if (outer) this.releaseLock();
+    }
+  }
+
+  private acquireLock(): void {
+    const started = Date.now();
+    for (;;) {
+      try {
+        this.lockFd = fs.openSync(this.lockPath, 'wx');
+        return;
+      } catch (err) {
+        const code = err && typeof err === 'object' && 'code' in err ? (err as { code: string }).code : '';
+        if (code !== 'EEXIST') throw err;
+        if (Date.now() - started > 3000) {
+          try {
+            const stat = fs.statSync(this.lockPath);
+            if (Date.now() - stat.mtimeMs > 10000) {
+              fs.unlinkSync(this.lockPath);
+              continue;
+            }
+          } catch {
+            continue;
+          }
+          throw new Error(`Security store lock timed out for ${this.filePath}`);
+        }
+        const pause = new Int32Array(new SharedArrayBuffer(4));
+        Atomics.wait(pause, 0, 0, 5);
+      }
+    }
+  }
+
+  private releaseLock(): void {
+    if (this.lockFd !== null) {
+      fs.closeSync(this.lockFd);
+      this.lockFd = null;
+    }
+    try {
+      fs.unlinkSync(this.lockPath);
+    } catch {
+      // The lock file is already gone.
+    }
   }
 
   private load(): void {
+    super.clear();
     if (!fs.existsSync(this.filePath)) return;
     let parsed: unknown;
     try {

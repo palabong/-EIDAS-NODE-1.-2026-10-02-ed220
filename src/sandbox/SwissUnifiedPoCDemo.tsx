@@ -104,12 +104,12 @@ export const SwissUnifiedPoCDemo: React.FC<SwissUnifiedPoCDemoProps> = ({
 }) => {
   // ---------------------------------------------------------------------------
   // Top-Level Unified Dashboard Mode Switcher
-  // 'pilot': Dual Pilot Pipeline (TRL 6)
+  // 'pilot': Point-of-sale lab (TRL 4)
   // 'saml': eIDAS 2.0 AuthnRequest & Protocol Lab
   // 'acs': ACS Assertion Validator & Security Vectors
   // 'metadata': Live SP SAML 2.0 Metadata Inspector
   // 'assertions': Bound Institutional Assertions & Explanatory Reports
-  // 'enclave': Hardware Secure Enclave (TRL 5 WebAuthn)
+  // 'enclave': Software authenticator lab (WebAuthn)
   // 'unified': Definitive Dual-Pane Command Center
   // ---------------------------------------------------------------------------
   const [activeTab, setActiveTab] = useState<'pilot' | 'protocols' | 'trust' | 'unified'>(initialTab);
@@ -172,7 +172,7 @@ export const SwissUnifiedPoCDemo: React.FC<SwissUnifiedPoCDemoProps> = ({
   const [sessionLoading, setSessionLoading] = useState(false);
   const [sessionResult, setSessionResult] = useState<any>(null);
 
-  // WebAuthn / Hardware Enclave State (Phase 2 TRL 5)
+  // WebAuthn state (software authenticator lab)
   const [hardwareAvailable, setHardwareAvailable] = useState<boolean>(false);
   const [webauthnLoading, setWebauthnLoading] = useState<boolean>(false);
   const [webauthnCred, setWebauthnCred] = useState<WebAuthnCredentialInfo | null>(null);
@@ -489,7 +489,7 @@ export const SwissUnifiedPoCDemo: React.FC<SwissUnifiedPoCDemoProps> = ({
       const assertion = await authenticateWithHardwareEnclave(webauthnCred.id);
       setWebauthnResult({
         status: 'AUTHENTICATED',
-        message: 'Hardware Touch ID / Secure Enclave Assertion Verified (TRL 5)',
+        message: 'Software authenticator assertion verified (lab)',
         credentialId: assertion.id,
         signature: assertion.response.signature
       });
@@ -696,7 +696,7 @@ export const SwissUnifiedPoCDemo: React.FC<SwissUnifiedPoCDemoProps> = ({
           <Globe2 className="w-5 h-5 text-blue-400 shrink-0" />
           <div>
             <div className="text-xs font-bold text-white uppercase tracking-wider">Regulatory Pilot Sandbox Gateway</div>
-            <div className="text-[11px] text-slate-400">TRL 6 Operational Validation Profile & eIDAS 2.0 SAML Bridge</div>
+            <div className="text-[11px] text-slate-400">Lab sandbox (TRL 4) and eIDAS SAML bridge</div>
           </div>
         </div>
 
@@ -887,7 +887,7 @@ export const SwissUnifiedPoCDemo: React.FC<SwissUnifiedPoCDemoProps> = ({
           }`}
         >
           <Shield className="w-4 h-4" />
-          <span>Point-of-Sale Pilot (TRL 6)</span>
+          <span>Point-of-Sale lab (TRL 4)</span>
         </button>
 
         <button
@@ -945,7 +945,7 @@ export const SwissUnifiedPoCDemo: React.FC<SwissUnifiedPoCDemoProps> = ({
       )}
 
       {/* =====================================================================
-          VIEW 1: SOVEREIGN PILOT PIPELINE (TRL 6)
+          VIEW 1: POINT-OF-SALE LAB (TRL 4)
          ===================================================================== */}
       <PilotPane {...paneBag} />
       <ProtocolsPane {...paneBag} />

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  * 
  * Authentic W3C WebAuthn / FIDO2 Level 2 & 3 Server Implementation
- * Project Bilanx Sovereign eIDAS Node (TRL 5 Hardware Enclave Binding)
+ * Project Bilanx eIDAS node (lab WebAuthn, TRL 4)
  * 
  * Features:
  * - Zero external runtime dependencies (pure Node.js crypto)

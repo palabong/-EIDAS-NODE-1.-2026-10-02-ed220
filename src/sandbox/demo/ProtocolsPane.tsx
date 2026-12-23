@@ -82,7 +82,7 @@ export function ProtocolsPane(bag: Record<string, any>) {
                   POST /saml/authn-request
                 </span>
                 <span className="bg-emerald-500/20 text-emerald-300 text-[10px] font-mono font-bold px-2.5 py-0.5 rounded border border-emerald-400/30">
-                  TRL 6 Cross-Border Gateway
+                  Lab cross-border gateway (TRL 4)
                 </span>
               </div>
               <h3 className="text-lg font-bold text-white flex items-center gap-2">

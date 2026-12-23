@@ -19,6 +19,7 @@ import {
 } from '../lib/crypto/clearanceMessage.ts';
 import { verifyBitwiseRangeProof } from '../lib/crypto/zkp/range_b2.ts';
 import { decodeBitwiseRangeProof } from '../lib/crypto/zkp/range_b2_codec.ts';
+import { pedersenOpen } from '../lib/crypto/zkp/pedersen.ts';
 
 export { AGE_GATE_POLICY_THRESHOLD, clearanceMessage };
 
@@ -155,6 +156,8 @@ function release(challengeId: string, record: ActiveChallengeRecord): void {
 export interface ClearanceSessionClaims {
   levelOfAssurance?: string;
   isOver18?: boolean;
+  /** Whole years from the assertion DateOfBirth. The proof opening must match it. */
+  credentialAge?: number;
 }
 
 /** present is true when the request carried a session token. claims is null when that token did not resolve. */
@@ -189,6 +192,47 @@ function sessionPolicyMessage(
   if (reason === 'session_invalid') return 'Session is missing or expired';
   if (reason === 'session_underage') return 'Session age gate rejected the clearance';
   return 'Italian LoA High is required';
+}
+
+/**
+ * The commitment must open to the age the assertion's DateOfBirth produced.
+ * Returns a client-safe reason, or null when the opening matches.
+ * The reason does not echo the age or the blinding factor.
+ */
+function commitmentBoundToSession(
+  proofBytes: Uint8Array,
+  opening: unknown,
+  credentialAge: number | undefined
+): string | null {
+  if (typeof credentialAge !== 'number' || !Number.isInteger(credentialAge)) {
+    return 'Session age is missing';
+  }
+  if (!opening || typeof opening !== 'object') {
+    return 'Range proof is not bound to the session age';
+  }
+  const body = opening as { age?: unknown; blindingFactor?: unknown };
+  if (body.age !== credentialAge) {
+    return 'Range proof is not bound to the session age';
+  }
+  if (typeof body.blindingFactor !== 'string' || !/^[0-9a-fA-F]{1,64}$/.test(body.blindingFactor)) {
+    return 'Range proof is not bound to the session age';
+  }
+  let proof;
+  try {
+    proof = decodeBitwiseRangeProof(proofBytes);
+  } catch {
+    return 'Range proof is not bound to the session age';
+  }
+  let blinding: bigint;
+  try {
+    blinding = BigInt(`0x${body.blindingFactor}`);
+  } catch {
+    return 'Range proof is not bound to the session age';
+  }
+  if (!pedersenOpen(proof.commitment, BigInt(credentialAge), blinding)) {
+    return 'Range proof is not bound to the session age';
+  }
+  return null;
 }
 
 export interface ClearanceRequestContext {
@@ -434,6 +478,18 @@ export async function verifyClearance(
       audit('clearance_failure', policyReason, { jurisdiction, verify_ms: failedVerifyMs });
       return rejected(200, {
         reason: sessionPolicyMessage(policyReason),
+        verify_ms: failedVerifyMs,
+        proofByteLength: proofBytes.length,
+      });
+    }
+
+    const bound = commitmentBoundToSession(proofBytes, body.commitmentOpening, session.claims?.credentialAge);
+    if (bound !== null) {
+      release(challengeId, record);
+      const failedVerifyMs = performance.now() - t0;
+      audit('clearance_failure', 'age_unbound', { jurisdiction, verify_ms: failedVerifyMs });
+      return rejected(200, {
+        reason: bound,
         verify_ms: failedVerifyMs,
         proofByteLength: proofBytes.length,
       });

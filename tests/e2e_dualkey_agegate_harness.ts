@@ -3,6 +3,8 @@ import type { AddressInfo } from 'net';
 import { createApp } from '../src/server/app.ts';
 import { globalSessionStore } from '../src/server/sessionManager.ts';
 import { runDualKeyAgeGate } from '../src/sandbox/lib/e2e/runDualKeyAgeGate.ts';
+import { generateProofWithOpening } from '../src/lib/crypto/zkp/nizkp.ts';
+import { performDualKeyHandshake } from '../src/sandbox/hooks/useBilanxDualKeyValidation.real.ts';
 
 async function runTests() {
   console.log("=== Running Bilanx DK-SVS E2E Age-Gate Acceptance Harness ===");
@@ -52,6 +54,13 @@ async function runTests() {
     return { ...(options || {}), headers };
   };
 
+  const bindSessionAge = (age: number) => {
+    const session = globalSessionStore.getSession(dualKeySession);
+    if (!session) throw new Error('dual-key harness session is missing');
+    session.age = age;
+    session.isOver18 = age >= 18;
+  };
+
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url, options) => {
     const target = url.toString();
@@ -89,6 +98,7 @@ async function runTests() {
 
     // E2
     console.log("Running E2 (age=18, T=18)...");
+    bindSessionAge(18);
     const r2 = await runDualKeyAgeGate({ age: 18, threshold: 18, baseUrl });
     try {
       assertEqual(true, r2.dualKeyOk, "E2 dualKeyOk should be true");
@@ -104,6 +114,7 @@ async function runTests() {
 
     // E3
     console.log("Running E3 (age=40, T=18)...");
+    bindSessionAge(40);
     const r3 = await runDualKeyAgeGate({ age: 40, threshold: 18, baseUrl });
     try {
       assertEqual(true, r3.dualKeyOk, "E3 dualKeyOk should be true");
@@ -117,6 +128,7 @@ async function runTests() {
 
     // E4
     console.log("Running E4 (Tamper test)...");
+    bindSessionAge(18);
     const r4 = await runDualKeyAgeGate({ age: 18, threshold: 18, baseUrl });
     try {
       assertEqual(true, r4.ageGateOk, "E4 initial ageGateOk should be true");
@@ -169,6 +181,7 @@ async function runTests() {
 
     // E7 (Anti-Replay / Single-Use Challenge Verification)
     console.log("Running E7 (Anti-Replay / Challenge Consumption check)...");
+    bindSessionAge(25);
     const r7 = await runDualKeyAgeGate({ age: 25, threshold: 18, baseUrl });
     try {
       assertEqual(true, r7.dualKeyOk, "E7 first run dualKeyOk should be true");
@@ -188,6 +201,39 @@ async function runTests() {
       passed++;
     } catch (e: any) {
       results.push({ ID: 'E7', Verdict: 'FAIL', Details: e.message });
+      failed++;
+    }
+
+    // E8. A proof of a different age does not open the session age.
+    console.log("Running E8 (proof age 40 against session age 32)...");
+    bindSessionAge(32);
+    const r8 = await runDualKeyAgeGate({ age: 40, threshold: 18, baseUrl });
+    try {
+      assertEqual(false, r8.ageGateOk, "E8 ageGateOk should be false");
+      assertEqual(true, typeof r8.error === 'string' && r8.error.includes('not bound'), "E8 reason should be unbound");
+      results.push({ ID: 'E8', Verdict: 'PASS', Details: r8.error || 'unbound' });
+      passed++;
+    } catch (e: any) {
+      results.push({ ID: 'E8', Verdict: 'FAIL', Details: e.message });
+      failed++;
+    }
+
+    // E9. A matching age with a substituted blinding factor does not open.
+    console.log("Running E9 (substituted blinding factor)...");
+    bindSessionAge(18);
+    const opened = await generateProofWithOpening(18, 18);
+    const badOpening = await performDualKeyHandshake('inst-sandbox', 'user-factor-123', {
+      proofBytes: opened.proof,
+      commitmentOpening: { age: 18, blindingFactor: '01' },
+      baseUrl,
+    });
+    try {
+      assertEqual(false, badOpening.success, "E9 success should be false");
+      assertEqual(true, typeof badOpening.error === 'string' && badOpening.error.includes('not bound'), "E9 reason should be unbound");
+      results.push({ ID: 'E9', Verdict: 'PASS', Details: badOpening.error || 'unbound' });
+      passed++;
+    } catch (e: any) {
+      results.push({ ID: 'E9', Verdict: 'FAIL', Details: e.message });
       failed++;
     }
 

@@ -177,7 +177,7 @@ export function TrustPane(bag: Record<string, any>) {
       )}
 
       {/* =====================================================================
-          VIEW 6: HARDWARE SECURE ENCLAVE (TRL 5 WEBAUTHN)
+          VIEW 6: SOFTWARE AUTHENTICATOR (LAB WEBAUTHN)
          ===================================================================== */}
       {(activeTab === 'trust' || activeTab === 'unified') && (
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-6">
@@ -185,7 +185,7 @@ export function TrustPane(bag: Record<string, any>) {
             <div>
               <div className="flex items-center gap-2 mb-1">
                 <span className="bg-emerald-500/20 text-emerald-300 text-[10px] font-mono font-bold px-2.5 py-0.5 rounded border border-emerald-400/30">
-                  TRL 5 Hardware Enclave
+                  Test enclave (software)
                 </span>
                 <span className="bg-blue-500/20 text-blue-300 text-[10px] font-mono font-bold px-2.5 py-0.5 rounded border border-blue-400/30">
                   WebAuthn / FIDO2 Attestation

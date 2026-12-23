@@ -1,5 +1,5 @@
 /**
- * Bilanx — TRL 6 Operational Pilot Sandbox E2E Verification Harness
+ * Bilanx — lab sandbox E2E verification harness (TRL 4)
  * tests/pilot_sandbox_e2e_test.ts
  * 
  * Comprehensive automated verification for:
@@ -70,7 +70,7 @@ import {
 } from '../src/sandbox/lib/pilotProfiles.ts';
 import { buildAuditCertificatePdfDoc } from '../src/sandbox/lib/PdfReceiptGenerator.ts';
 import { generateBitwiseRangeProof } from '../src/lib/crypto/zkp/range_b2.ts';
-import { generateProof } from '../src/lib/crypto/zkp/nizkp.ts';
+import { generateProofWithOpening } from '../src/lib/crypto/zkp/nizkp.ts';
 import { clearanceMessage } from '../src/lib/crypto/clearanceMessage.ts';
 import { acceptRetailSale, canonicalClearanceEnvelope, CLEARANCE_ENVELOPE_TTL_MS, readTillClearanceArtifact, receiptSha256Hex, signClearanceEnvelope, type ClearanceEnvelope } from '../src/lib/crypto/clearanceEnvelope.ts';
 import { getAccessLogs } from '../src/server/accessLogDb.ts';
@@ -180,7 +180,7 @@ async function createCertChainHelpers(): Promise<{
 
 async function runPilotVerificationSuite() {
   console.log('================================================================================');
-  console.log('🛡️  BILANX TRL 6 OPERATIONAL PILOT SANDBOX E2E VERIFICATION SUITE');
+  console.log('🛡️  BILANX LAB SANDBOX E2E VERIFICATION SUITE (TRL 4)');
   console.log('================================================================================\n');
 
   const accessLogDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bilanx-pilot-access-'));
@@ -274,7 +274,8 @@ async function runPilotVerificationSuite() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ institutionId }),
     }).then((res) => res.json());
-    const proof = await generateProof(32, 18);
+    const opened = await generateProofWithOpening(32, 18);
+    const proof = opened.proof;
     const digest = await crypto.webcrypto.subtle.digest('SHA-256', proof);
     const factor = 'session-policy-factor';
     const userKey = await crypto.webcrypto.subtle.generateKey(
@@ -298,6 +299,7 @@ async function runPilotVerificationSuite() {
         userPublicKey: await crypto.webcrypto.subtle.exportKey('jwk', userKey.publicKey),
         userSignature: Buffer.from(signature).toString('base64url'),
         proofBase64: bytesToBase64(proof),
+        commitmentOpening: opened.commitmentOpening,
       }),
     });
     return response.json();
@@ -333,7 +335,8 @@ async function runPilotVerificationSuite() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ institutionId: 'BILANX-CH-EIDAS-NODE-01' }),
     }).then((res) => res.json());
-    const proof = await generateProof(32, 18);
+    const opened = await generateProofWithOpening(32, 18);
+    const proof = opened.proof;
     const digest = await crypto.webcrypto.subtle.digest('SHA-256', proof);
     const secondFactorHash = options?.secondFactorHash || factor?.secondFactorHash;
     if (!secondFactorHash) throw new Error('Clearance test is missing a second factor');
@@ -355,6 +358,7 @@ async function runPilotVerificationSuite() {
       userPublicKey: await crypto.webcrypto.subtle.exportKey('jwk', userKey.publicKey),
       userSignature: Buffer.from(signature).toString('base64url'),
       proofBase64: bytesToBase64(proof),
+      commitmentOpening: opened.commitmentOpening,
     };
     if (factor) {
       payload.credentialId = factor.credentialId;
@@ -516,9 +520,11 @@ async function runPilotVerificationSuite() {
         localDemoRes.status === 200 &&
         localDemoBody.success === true &&
         localDemoBody.pos_context?.is_over_18 === true &&
-        localDemoBody.pos_context?.age === undefined &&
-        localDemoBody.user?.age === undefined,
-        `0.5 Local demo boot accepts {preset:"swiss_adult"} and omits numeric age (${localDemoRes.status})`
+        Number.isInteger(localDemoBody.pos_context?.age) &&
+        localDemoBody.user?.age === localDemoBody.pos_context?.age &&
+        localDemoBody.user?.dateOfBirth === undefined &&
+        localDemoBody.pos_context?.date_of_birth === undefined,
+        `0.5 Local demo boot accepts {preset:"swiss_adult"} and returns the issuer age (${localDemoRes.status}, age=${localDemoBody.user?.age})`
       );
     } finally {
       localDemoServer.close();
@@ -579,7 +585,8 @@ async function runPilotVerificationSuite() {
       record(
         pilotDemoRes.status === 200 &&
         pilotDemoBody.success === true &&
-        pilotDemoBody.user?.age === undefined &&
+        Number.isInteger(pilotDemoBody.user?.age) &&
+        pilotDemoBody.user?.dateOfBirth === undefined &&
         pilotUnknown.status === 400 &&
         String(pilotUnknownBody.error).includes('Unknown SAML preset'),
         `0.8 ALLOW_PILOT_DEMO mints a known citizen in production and still rejects an unknown preset (${pilotDemoRes.status}, ${pilotUnknown.status})`
@@ -607,17 +614,19 @@ async function runPilotVerificationSuite() {
       ageAcs.status === 200 &&
       ageBody.user?.isOver18 === true &&
       ageBody.pos_context?.is_over_18 === true &&
-      ageBody.user?.age === undefined &&
-      ageBody.pos_context?.age === undefined &&
-      !ageAcsText.includes('"age"') &&
+      Number.isInteger(ageBody.user?.age) &&
+      ageBody.pos_context?.age === ageBody.user?.age &&
+      ageSession.user?.age === ageBody.user?.age &&
+      !ageAcsText.includes('Heinrich') &&
+      !ageAcsText.includes('1994-05-12') &&
       ageSessionRes.status === 200 &&
       ageSession.user?.isOver18 === true &&
-      ageSession.user?.age === undefined &&
-      !ageSessionText.includes('"age"') &&
+      !ageSessionText.includes('Heinrich') &&
+      !ageSessionText.includes('1994-05-12') &&
       ageLog?.metadata?.isOver18 === true &&
       ageLog?.metadata?.age === undefined &&
       !ageLogText.includes('"age"'),
-      '0.7 ACS response, GET /saml/session, and the access log keep isOver18 and omit numeric age'
+      `0.7 ACS and the session return the issuer age; the access log keeps isOver18 and omits it (age=${ageBody.user?.age})`
     );
 
     console.log('  -> Group 0 passed successfully.\n');
@@ -916,7 +925,8 @@ async function runPilotVerificationSuite() {
     const challengeStr = chalData.challenge;
 
     const concurrentFactor = await preparedClearanceFactor();
-    const policyProof = await generateProof(32, 18);
+    const openedPolicy = await generateProofWithOpening(32, 18);
+    const policyProof = openedPolicy.proof;
     const proofDigest = await crypto.webcrypto.subtle.digest('SHA-256', policyProof);
     const userKeyPair = await crypto.webcrypto.subtle.generateKey(
       { name: 'ECDSA', namedCurve: 'P-256' },
@@ -941,6 +951,7 @@ async function runPilotVerificationSuite() {
       userPublicKey: pubJwk,
       userSignature: sigB64,
       proofBase64: bytesToBase64(policyProof),
+      commitmentOpening: openedPolicy.commitmentOpening,
       institutionalSignature: chalData.signatureBase64
     };
 
@@ -1934,7 +1945,8 @@ async function runPilotVerificationSuite() {
         `8.2 Issued institutional nonce and signature survive a new store on the same file (${durableChalRes.status})`
       );
 
-      const durableProof = await generateProof(32, 18);
+      const openedDurable = await generateProofWithOpening(32, 18);
+      const durableProof = openedDurable.proof;
       const durableDigest = await crypto.webcrypto.subtle.digest('SHA-256', durableProof);
       const durableUserKey = await crypto.webcrypto.subtle.generateKey(
         { name: 'ECDSA', namedCurve: 'P-256' },
@@ -1957,6 +1969,7 @@ async function runPilotVerificationSuite() {
         userPublicKey: await crypto.webcrypto.subtle.exportKey('jwk', durableUserKey.publicKey),
         userSignature: Buffer.from(durableSig).toString('base64url'),
         proofBase64: bytesToBase64(durableProof),
+        commitmentOpening: openedDurable.commitmentOpening,
         institutionalSignature: durableChal.signatureBase64
       };
       const durableCookie = await sessionCookie('swiss_adult');
@@ -2303,12 +2316,14 @@ async function runPilotVerificationSuite() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ institutionId: 'BILANX-CH-EIDAS-NODE-01' })
       }).then((res) => res.json());
-      const successProof = await generateProof(32, 18);
+      const openedSuccess = await generateProofWithOpening(32, 18);
+      const successProof = openedSuccess.proof;
       const auditBound = await preparedClearanceFactor();
       const successPayload = {
         ...(await signClearance(successIssued.challenge, successIssued.signatureBase64, successProof, 15, auditBound.secondFactorHash)),
         credentialId: auditBound.credentialId,
         webauthnAssertion: auditBound.assertion,
+        commitmentOpening: openedSuccess.commitmentOpening,
       };
       const auditCookie = await sessionCookie('swiss_adult');
       const successRes = await fetch(`${baseUrl}/api/v1/dual-key/verify`, {
@@ -2405,10 +2420,24 @@ async function runPilotVerificationSuite() {
       );
 
       const metricsRes = await fetch(`${baseUrl}/api/metrics`);
-      const metrics = await metricsRes.json();
+      const demoMetrics = await fetch(`${baseUrl}/api/metrics`, { headers: { Cookie: auditCookie } });
+      const metricsOperator = globalSessionStore.createSession({
+        uid: 'pilot-metrics-operator',
+        email: 'metrics-operator@bilanx.test',
+        name: 'Metrics Operator',
+        authMethod: 'eidas_saml',
+        role: 'OPERATOR',
+        authenticatedAt: new Date().toISOString(),
+      });
+      const operatorMetrics = await fetch(`${baseUrl}/api/metrics`, {
+        headers: { Cookie: `session_token=${encodeURIComponent(metricsOperator.token)}` },
+      });
+      const metrics = await operatorMetrics.json();
       const metricsText = JSON.stringify(metrics);
       record(
-        metricsRes.status === 200 &&
+        metricsRes.status === 401 &&
+        demoMetrics.status === 403 &&
+        operatorMetrics.status === 200 &&
         metrics.clearance.events.clearance_success >= 1 &&
         metrics.clearance.events.proof_failure >= 1 &&
         metrics.clearance.events.replay_rejected >= 1 &&
@@ -2419,7 +2448,7 @@ async function runPilotVerificationSuite() {
         !metricsText.includes(sentinelFactor) &&
         !metricsText.includes(sentinelName) &&
         !metricsText.includes(sentinelDob),
-        `10.7 /api/metrics summarizes events and latency (verify count=${metrics.clearance?.latency?.verify_ms?.count})`
+        `10.7 /api/metrics is operator-only (anon=${metricsRes.status}, demo=${demoMetrics.status}, operator=${operatorMetrics.status}, verify count=${metrics.clearance?.latency?.verify_ms?.count})`
       );
     } finally {
       if (previousAuditPath === undefined) delete process.env.AUDIT_LOG_PATH;

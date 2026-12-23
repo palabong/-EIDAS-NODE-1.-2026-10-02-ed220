@@ -28,7 +28,7 @@ import {
   decodeBitwiseRangeProof 
 } from '../src/lib/crypto/zkp/range_b2_codec.ts';
 import { bytesToBase64, base64ToBytes, bytesToHex } from '../src/lib/crypto/encoding.ts';
-import { generateProof } from '../src/lib/crypto/zkp/nizkp.ts';
+import { generateProof, generateProofWithOpening } from '../src/lib/crypto/zkp/nizkp.ts';
 import { clearanceMessage } from '../src/lib/crypto/clearanceMessage.ts';
 import { Ctap2HardwareKeyHarness, YUBIKEY_5_SERIES_AAGUID } from '../src/lib/crypto/ctap2Harness.ts';
 import { credentialSecondFactorHash } from '../src/server/clearance.ts';
@@ -247,7 +247,8 @@ async function runAdversarialTestSuite() {
 
     // Generate local user keypair and sign authentic second factor
     const authenticFp = 'HE-P256-AUTHENTIC-FINGERPRINT';
-    const policyProof = await generateProof(32, 18);
+    const openedPolicy = await generateProofWithOpening(32, 18);
+    const policyProof = openedPolicy.proof;
     const userKeyPair = await crypto.subtle.generateKey(
       { name: 'ECDSA', namedCurve: 'P-256' },
       true,
@@ -358,6 +359,7 @@ async function runAdversarialTestSuite() {
       userPublicKey: userPublicKeyJwk,
       userSignature: userSigB6425,
       proofBase64: bytesToBase64(policyProof),
+      commitmentOpening: openedPolicy.commitmentOpening,
       institutionalSignature: instChallengeData25.signatureBase64
     };
 
@@ -700,7 +702,8 @@ async function runAdversarialTestSuite() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ institutionId: 'BILANX-CH-EIDAS-NODE-01' })
     }).then(r => r.json());
-    const retryProof = validProofBytes;
+    const retryOpened = await generateProofWithOpening(32, 18);
+    const retryProof = retryOpened.proof;
     const retryBound = await preparedClearanceFactor();
     const retryGoodSig = await signClearance(userKeyPair.privateKey, retryIssued.challenge, retryBound.secondFactorHash, retryProof);
     const retryBadRes = await fetch(`${baseUrl}/api/v1/dual-key/verify`, {
@@ -729,6 +732,7 @@ async function runAdversarialTestSuite() {
         userPublicKey: userPublicKeyJwk,
         userSignature: retryGoodSig,
         proofBase64: bytesToBase64(retryProof),
+        commitmentOpening: retryOpened.commitmentOpening,
         institutionalSignature: retryIssued.signatureBase64
       })
     });

@@ -5,7 +5,7 @@ import { bufferToHex, base64ToBuffer, bufferToBase64Url, bytesToBase64 } from '.
 import { clearanceMessage } from '../../lib/crypto/clearanceMessage';
 import type { ClearanceEnvelope } from '../../lib/crypto/clearanceEnvelope';
 import { Ctap2HardwareKeyHarness, YUBIKEY_5_SERIES_AAGUID } from '../../lib/crypto/ctap2Harness';
-import { generateProof } from '../../lib/crypto/zkp/nizkp';
+import { generateProofWithOpening, type CommitmentOpening } from '../../lib/crypto/zkp/nizkp';
 
 export type HandshakeState = 
   | 'IDLE' 
@@ -32,6 +32,7 @@ export interface DualKeyPayload {
   userSignature: string;             // base64url, no padding
   institutionalSignature?: string;   // base64 institutional signature over challengeId; not an acceptance input
   proofBase64?: string;              // 1,355-byte range proof, required for server clearance
+  commitmentOpening?: CommitmentOpening; // binds the commitment to the session age; not signed
   credentialId?: string;             // registered authenticator checked in this clearance
   webauthnAssertion?: WebAuthnClearanceAssertion;
   clientTs?: string;                 // optional, NOT part of signed message
@@ -217,6 +218,7 @@ export async function performDualKeyHandshake(
     fetchFn?: typeof fetch;
     baseUrl?: string;
     proofBytes?: Uint8Array;
+    commitmentOpening?: CommitmentOpening;
     productUid?: string;
     credentialId?: string;
     webauthnAssertion?: WebAuthnClearanceAssertion;
@@ -224,6 +226,7 @@ export async function performDualKeyHandshake(
 ): Promise<DualKeyValidationResult & { coreCryptoTime: number }> {
   const localFetch = typeof options === 'function' ? options : (options?.fetchFn || fetch);
   const proofBytes = typeof options === 'object' ? options?.proofBytes : undefined;
+  const commitmentOpening = typeof options === 'object' ? options?.commitmentOpening : undefined;
   const productUid = typeof options === 'object' && typeof options?.productUid === 'string' && options.productUid.length > 0
     ? options.productUid
     : undefined;
@@ -403,6 +406,7 @@ export async function performDualKeyHandshake(
         userSignature: bufferToBase64Url(userSignatureBuffer),
         institutionalSignature: challengeData.signatureBase64,
         proofBase64,
+        commitmentOpening,
         credentialId,
         webauthnAssertion,
         clientTs: new Date().toISOString()
@@ -559,8 +563,23 @@ export function useBilanxDualKeyValidationReal() {
     setState('INITIATING');
     setResult(null);
 
-    const proofBytes = await generateProof(18);
-    const result = await performDualKeyHandshake(params.institutionId, params.secondFactorId, { proofBytes });
+    let age = 18;
+    try {
+      const sessionRes = await fetch('/saml/session', { credentials: 'include' });
+      if (sessionRes.ok) {
+        const body = await sessionRes.json();
+        if (typeof body?.user?.age === 'number' && Number.isInteger(body.user.age)) {
+          age = body.user.age;
+        }
+      }
+    } catch {
+      age = 18;
+    }
+    const opened = await generateProofWithOpening(age);
+    const result = await performDualKeyHandshake(params.institutionId, params.secondFactorId, {
+      proofBytes: opened.proof,
+      commitmentOpening: opened.commitmentOpening,
+    });
     
     setState(result.state);
     setResult(result);
